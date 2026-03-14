@@ -1,17 +1,21 @@
 <!DOCTYPE html>
 <html lang="pt-br">
 <head>
+    <!-- Metadados básicos da página -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>LivePoll | Votação em Tempo Real</title>
+
     <!-- Tailwind CSS via CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+
     <!-- Bibliotecas de WebSocket -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
 </head>
 <body class="bg-gray-100 min-h-screen">
 
+    <!-- Layout principal centralizado -->
     <div class="max-w-4xl mx-auto py-10 px-4">
         <!-- Header -->
         <header class="text-center mb-12">
@@ -49,8 +53,10 @@
     </div>
 
     <script>
+        // Cliente STOMP reutilizado para receber atualizações em tempo real.
         let stompClient = null;
 
+        // Abre conexão WebSocket e escuta o tópico de enquetes.
         function connect() {
             const socket = new SockJS('/ws-voting');
             stompClient = Stomp.over(socket);
@@ -60,19 +66,25 @@
 
             stompClient.connect({}, function (frame) {
                 console.log('Conectado ao WebSocket ✅');
+
+                // Sempre que chegar atualização, renderiza a lista completa.
                 stompClient.subscribe('/topic/polls', function (message) {
                     renderPolls(JSON.parse(message.body));
                 });
+
+                // Carrega o estado inicial ao conectar.
                 loadInitialPolls();
             });
         }
 
+        // Busca enquetes existentes via REST para preenchimento inicial da tela.
         async function loadInitialPolls() {
             const response = await fetch('/api/polls');
             const polls = await response.json();
             renderPolls(polls);
         }
 
+        // Lê o formulário, valida campos e cria uma enquete nova no backend.
         async function createPoll() {
             const title = document.getElementById('poll-title').value;
             const desc = document.getElementById('poll-desc').value;
@@ -83,10 +95,12 @@
                 return;
             }
 
+            // Converte texto separado por vírgula no formato esperado pela API.
             const options = optionsRaw.split(',').map(opt => ({ 
                 title: opt.trim() 
             })).filter(opt => opt.title !== "");
 
+            // Objeto da enquete enviado ao endpoint de criação.
             const poll = { title, description: desc, options };
             
             await fetch('/api/polls', {
@@ -101,20 +115,24 @@
             document.getElementById('poll-options').value = '';
         }
 
+        // Envia um voto para a opção selecionada.
         async function vote(optionId) {
             await fetch(`/api/polls/vote/${optionId}`, { method: 'POST' });
         }
 
+        // Renderiza visualmente todas as enquetes recebidas da API/WebSocket.
         function renderPolls(polls) {
             const container = document.getElementById('polls-container');
             container.innerHTML = '';
 
+            // Ordena pela enquete mais recente (maior id primeiro).
             polls.sort((a, b) => b.id - a.id); // Mostra as mais novas primeiro
 
             polls.forEach(poll => {
                 const pollDiv = document.createElement('div');
                 pollDiv.className = "bg-white p-6 rounded-xl shadow-lg border border-gray-200 transition hover:shadow-xl";
                 
+                // Gera o HTML das opções de voto da enquete atual.
                 let optionsHtml = '';
                 poll.options.forEach(opt => {
                     optionsHtml += `
@@ -138,6 +156,8 @@
                         ${optionsHtml}
                     </div>
                 `;
+
+                // Insere o card da enquete no container principal.
                 container.appendChild(pollDiv);
             });
         }
