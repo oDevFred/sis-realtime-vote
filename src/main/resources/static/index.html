@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LivePoll | Votação em Tempo Real</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Bibliotecas de WebSocket -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+    <div class="max-w-4xl mx-auto py-10 px-4">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-extrabold text-blue-600 mb-2">LivePoll 🚀</h1>
+            <p class="text-gray-600 italic">Sinta o poder do backend em tempo real com Java & WebSockets</p>
+        </header>
+
+        <!-- Formulário de Criação -->
+        <section class="bg-white rounded-xl shadow-md p-6 mb-10 border-t-4 border-blue-500">
+            <h2 class="text-xl font-bold mb-4 text-gray-800">Criar Nova Enquete</h2>
+            <div class="space-y-4">
+                <input type="text" id="poll-title" placeholder="Qual o título da enquete?" 
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
+                
+                <input type="text" id="poll-desc" placeholder="Breve descrição" 
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
+                
+                <input type="text" id="poll-options" placeholder="Opções (separe por vírgula: Opção A, Opção B, Opção C)" 
+                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
+                
+                <button onclick="createPoll()" 
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition duration-300 shadow-lg transform hover:-translate-y-1">
+                    Publicar Enquete
+                </button>
+            </div>
+        </section>
+
+        <!-- Container de Enquetes -->
+        <h2 class="text-2xl font-bold mb-6 text-gray-700 flex items-center">
+            <span class="mr-2">🔥</span> Enquetes Ativas
+        </h2>
+        <div id="polls-container" class="grid gap-6 md:grid-cols-2">
+            <!-- As enquetes aparecerão aqui dinamicamente -->
+        </div>
+    </div>
+
+    <script>
+        let stompClient = null;
+
+        function connect() {
+            const socket = new SockJS('/ws-voting');
+            stompClient = Stomp.over(socket);
+            
+            // Oculta logs chatos do STOMP no console
+            stompClient.debug = null;
+
+            stompClient.connect({}, function (frame) {
+                console.log('Conectado ao WebSocket ✅');
+                stompClient.subscribe('/topic/polls', function (message) {
+                    renderPolls(JSON.parse(message.body));
+                });
+                loadInitialPolls();
+            });
+        }
+
+        async function loadInitialPolls() {
+            const response = await fetch('/api/polls');
+            const polls = await response.json();
+            renderPolls(polls);
+        }
+
+        async function createPoll() {
+            const title = document.getElementById('poll-title').value;
+            const desc = document.getElementById('poll-desc').value;
+            const optionsRaw = document.getElementById('poll-options').value;
+
+            if (!title || !optionsRaw) {
+                alert("Por favor, preencha o título e as opções!");
+                return;
+            }
+
+            const options = optionsRaw.split(',').map(opt => ({ 
+                title: opt.trim() 
+            })).filter(opt => opt.title !== "");
+
+            const poll = { title, description: desc, options };
+            
+            await fetch('/api/polls', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(poll)
+            });
+
+            // Limpa os campos
+            document.getElementById('poll-title').value = '';
+            document.getElementById('poll-desc').value = '';
+            document.getElementById('poll-options').value = '';
+        }
+
+        async function vote(optionId) {
+            await fetch(`/api/polls/vote/${optionId}`, { method: 'POST' });
+        }
+
+        function renderPolls(polls) {
+            const container = document.getElementById('polls-container');
+            container.innerHTML = '';
+
+            polls.sort((a, b) => b.id - a.id); // Mostra as mais novas primeiro
+
+            polls.forEach(poll => {
+                const pollDiv = document.createElement('div');
+                pollDiv.className = "bg-white p-6 rounded-xl shadow-lg border border-gray-200 transition hover:shadow-xl";
+                
+                let optionsHtml = '';
+                poll.options.forEach(opt => {
+                    optionsHtml += `
+                        <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100 mb-2">
+                            <div class="flex flex-col">
+                                <span class="font-semibold text-gray-700">${opt.title}</span>
+                                <span class="text-xs text-blue-500 font-bold">${opt.voteCount} votos</span>
+                            </div>
+                            <button onclick="vote(${opt.id})" 
+                                    class="bg-blue-100 hover:bg-blue-200 text-blue-600 px-4 py-2 rounded-full text-sm font-bold transition">
+                                Votar
+                            </button>
+                        </div>
+                    `;
+                });
+
+                pollDiv.innerHTML = `
+                    <h3 class="text-xl font-bold text-gray-800 mb-1">${poll.title}</h3>
+                    <p class="text-gray-500 text-sm mb-4">${poll.description || ''}</p>
+                    <div class="space-y-2">
+                        ${optionsHtml}
+                    </div>
+                `;
+                container.appendChild(pollDiv);
+            });
+        }
+
+        // Inicia a conexão ao carregar a página
+        connect();
+    </script>
+</body>
+</html>
