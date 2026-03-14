@@ -28,9 +28,6 @@ public class Poll {
     // Título exibido para os participantes.
     private String title;
 
-    // Descrição opcional da enquete.
-    private String description;
-
     // Opções de votação vinculadas à enquete.
     @OneToMany(mappedBy = "poll", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference

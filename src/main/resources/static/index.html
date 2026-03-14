@@ -30,9 +30,6 @@
                 <input type="text" id="poll-title" placeholder="Qual o título da enquete?" 
                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
                 
-                <input type="text" id="poll-desc" placeholder="Breve descrição" 
-                       class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
-                
                 <input type="text" id="poll-options" placeholder="Opções (separe por vírgula: Opção A, Opção B, Opção C)" 
                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400 outline-none">
                 
@@ -87,7 +84,6 @@
         // Lê o formulário, valida campos e cria uma enquete nova no backend.
         async function createPoll() {
             const title = document.getElementById('poll-title').value;
-            const desc = document.getElementById('poll-desc').value;
             const optionsRaw = document.getElementById('poll-options').value;
 
             if (!title || !optionsRaw) {
@@ -101,7 +97,7 @@
             })).filter(opt => opt.title !== "");
 
             // Objeto da enquete enviado ao endpoint de criação.
-            const poll = { title, description: desc, options };
+            const poll = { title, options };
             
             await fetch('/api/polls', {
                 method: 'POST',
@@ -111,7 +107,6 @@
 
             // Limpa os campos
             document.getElementById('poll-title').value = '';
-            document.getElementById('poll-desc').value = '';
             document.getElementById('poll-options').value = '';
         }
 
@@ -151,7 +146,6 @@
 
                 pollDiv.innerHTML = `
                     <h3 class="text-xl font-bold text-gray-800 mb-1">${poll.title}</h3>
-                    <p class="text-gray-500 text-sm mb-4">${poll.description || ''}</p>
                     <div class="space-y-2">
                         ${optionsHtml}
                     </div>
